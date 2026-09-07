@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Mala Arrumada</title>
+  <meta name="description" content="Puzzle cozy de encaixar tudo na mala antes da viagem. Arraste pra posicionar, toque pra girar.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topo">
+      <h1>Mala Arrumada</h1>
+      <p class="instrucoes">Arraste cada item pra dentro da mala. Toque rápido gira a peça.</p>
+      <p id="progresso" class="progresso">0 / 8 itens na mala</p>
+    </header>
+
+    <main class="area-jogo">
+      <div id="mala" class="mala"></div>
+      <div id="bandeja" class="bandeja"></div>
+    </main>
+
+    <div id="tela-fim" class="tela-fim" hidden>
+      <div class="tela-fim-cartao">
+        <h2>Mala arrumada com sucesso! 🧳</h2>
+        <p>Tudo couberam perfeitamente.</p>
+        <button id="btn-reiniciar" class="botao-reiniciar">Jogar de novo</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
