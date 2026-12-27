@@ -6,10 +6,24 @@ import {
   definicaoPorId,
   totalItens,
   totalColocados,
+  CONFIG_DIFICULDADE,
   type EstadoJogo,
   type ItemInstancia,
   type Forma,
+  type Dificuldade,
 } from './jogoReducer.js';
+
+const CHAVE_DIFICULDADE = 'mala-dificuldade';
+
+function dificuldadeSalva(): Dificuldade {
+  const salva = localStorage.getItem(CHAVE_DIFICULDADE);
+  return salva === 'facil' || salva === 'dificil' || salva === 'hard' ? salva : 'medio';
+}
+
+function formatarTempo(segundos: number): string {
+  const s = Math.max(0, Math.ceil(segundos));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
 
 const TAMANHO_CELULA = 40; // px — precisa bater com --celula no styles.css
 
@@ -71,7 +85,12 @@ function montarPeca(item: ItemInstancia): HTMLElement {
 }
 
 class Jogo {
-  private estado: EstadoJogo = criarJogo();
+  private dificuldade: Dificuldade = dificuldadeSalva();
+  private estado: EstadoJogo = criarJogo(this.dificuldade);
+  private tempoRestante: number | null = null;
+  private prazoFinal = 0;
+  private timerId: number | null = null;
+  private tempoEsgotado = false;
 
   private arrastando: { itemId: string; inicioX: number; inicioY: number; moveu: boolean } | null = null;
   private elFantasma: HTMLElement | null = null;
@@ -80,13 +99,43 @@ class Jogo {
   private readonly elBandeja: HTMLElement;
   private readonly elProgresso: HTMLElement;
   private readonly elTelaFim: HTMLElement;
+  private readonly elCronometro: HTMLElement;
+  private readonly elDifExplicacao: HTMLElement;
+  private readonly elFimTitulo: HTMLElement;
+  private readonly elFimTexto: HTMLElement;
+  private readonly elFimResumo: HTMLElement;
 
   constructor() {
     this.elMala = obrigatorio('mala');
     this.elBandeja = obrigatorio('bandeja');
     this.elProgresso = obrigatorio('progresso');
     this.elTelaFim = obrigatorio('tela-fim');
+    this.elCronometro = obrigatorio('cronometro');
+    this.elDifExplicacao = obrigatorio('dif-explicacao');
+    this.elFimTitulo = obrigatorio('fim-titulo');
+    this.elFimTexto = obrigatorio('fim-texto');
+    this.elFimResumo = obrigatorio('fim-resumo');
 
+    document.querySelectorAll<HTMLButtonElement>('.dif-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const dif = btn.dataset['dif'] as Dificuldade;
+        localStorage.setItem(CHAVE_DIFICULDADE, dif);
+        this.novoJogo(dif);
+      });
+    });
+
+    document.getElementById('btn-reiniciar')?.addEventListener('click', () => {
+      this.novoJogo(this.dificuldade);
+    });
+
+    window.addEventListener('pointermove', (e) => this.moverArrasto(e));
+    window.addEventListener('pointerup', (e) => this.soltarArrasto(e));
+
+    this.novoJogo(this.dificuldade);
+  }
+
+  private montarGrade(): void {
+    this.elMala.querySelectorAll('.celula-fundo, .peca').forEach((el) => el.remove());
     this.elMala.style.gridTemplateColumns = `repeat(${this.estado.larguraGrade}, ${TAMANHO_CELULA}px)`;
     this.elMala.style.gridTemplateRows = `repeat(${this.estado.alturaGrade}, ${TAMANHO_CELULA}px)`;
     for (let i = 0; i < this.estado.larguraGrade * this.estado.alturaGrade; i++) {
@@ -94,20 +143,80 @@ class Jogo {
       fundo.className = 'celula-fundo';
       this.elMala.appendChild(fundo);
     }
+  }
 
-    document.getElementById('btn-reiniciar')?.addEventListener('click', () => {
-      this.estado = criarJogo();
-      this.elTelaFim.hidden = true;
-      this.renderizar();
-    });
-
-    window.addEventListener('pointermove', (e) => this.moverArrasto(e));
-    window.addEventListener('pointerup', (e) => this.soltarArrasto(e));
-
+  private novoJogo(dificuldade: Dificuldade): void {
+    this.dificuldade = dificuldade;
+    this.estado = criarJogo(dificuldade);
+    this.tempoEsgotado = false;
+    this.elTelaFim.hidden = true;
+    this.montarGrade();
+    this.atualizarSeletor();
+    this.iniciarCronometro();
     this.renderizar();
   }
 
+  private atualizarSeletor(): void {
+    document.querySelectorAll<HTMLButtonElement>('.dif-btn').forEach((btn) => {
+      btn.classList.toggle('ativo', btn.dataset['dif'] === this.dificuldade);
+    });
+    this.elDifExplicacao.textContent = CONFIG_DIFICULDADE[this.dificuldade].explicacao;
+  }
+
+  private iniciarCronometro(): void {
+    if (this.timerId !== null) {
+      window.clearInterval(this.timerId);
+      this.timerId = null;
+    }
+    const tempo = CONFIG_DIFICULDADE[this.dificuldade].tempoSegundos;
+    if (tempo === null) {
+      this.tempoRestante = null;
+      this.elCronometro.hidden = true;
+      return;
+    }
+    this.tempoRestante = tempo;
+    this.prazoFinal = Date.now() + tempo * 1000;
+    this.elCronometro.hidden = false;
+    this.mostrarCronometro();
+    this.timerId = window.setInterval(() => {
+      this.tempoRestante = (this.prazoFinal - Date.now()) / 1000;
+      if (this.tempoRestante <= 0) {
+        this.tempoRestante = 0;
+        this.mostrarCronometro();
+        this.encerrarPorTempo();
+        return;
+      }
+      this.mostrarCronometro();
+    }, 250);
+  }
+
+  private pararCronometro(): void {
+    if (this.timerId !== null) {
+      window.clearInterval(this.timerId);
+      this.timerId = null;
+    }
+    if (this.tempoRestante !== null) {
+      this.tempoRestante = Math.max(0, (this.prazoFinal - Date.now()) / 1000);
+    }
+  }
+
+  private mostrarCronometro(): void {
+    if (this.tempoRestante === null) return;
+    this.elCronometro.textContent = `Tempo: ${formatarTempo(this.tempoRestante)}`;
+    this.elCronometro.classList.toggle('acabando', this.tempoRestante <= 30);
+  }
+
+  private encerrarPorTempo(): void {
+    this.pararCronometro();
+    this.tempoEsgotado = true;
+    this.elFimTitulo.textContent = 'O tempo acabou! ⏰';
+    this.elFimTexto.textContent = 'A mala não ficou pronta a tempo. Tente de novo.';
+    this.elFimResumo.textContent = `Dificuldade: ${CONFIG_DIFICULDADE[this.dificuldade].nome}`;
+    this.elTelaFim.hidden = false;
+  }
+
   private iniciarArrasto(itemId: string, evento: PointerEvent): void {
+    if (this.tempoEsgotado) return;
     this.arrastando = { itemId, inicioX: evento.clientX, inicioY: evento.clientY, moveu: false };
   }
 
@@ -193,7 +302,15 @@ class Jogo {
 
     this.elProgresso.textContent = `${totalColocados(this.estado)} / ${totalItens(this.estado)} itens na mala`;
 
-    if (this.estado.fase === 'vitoria') {
+    if (this.estado.fase === 'vitoria' && !this.tempoEsgotado) {
+      this.pararCronometro();
+      this.elFimTitulo.textContent = 'Mala arrumada com sucesso! 🧳';
+      this.elFimTexto.textContent = 'Tudo coube perfeitamente.';
+      const cfg = CONFIG_DIFICULDADE[this.dificuldade];
+      this.elFimResumo.textContent =
+        this.tempoRestante !== null
+          ? `Dificuldade: ${cfg.nome} · Tempo restante: ${formatarTempo(this.tempoRestante)}`
+          : `Dificuldade: ${cfg.nome}`;
       this.elTelaFim.hidden = false;
     }
   }

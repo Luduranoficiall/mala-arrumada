@@ -38,6 +38,37 @@ export interface EstadoJogo {
 export const LARGURA_GRADE = 8;
 export const ALTURA_GRADE = 6;
 
+export type Dificuldade = 'facil' | 'medio' | 'dificil' | 'hard';
+
+export interface ConfigDificuldade {
+  nome: string;
+  larguraGrade: number;
+  alturaGrade: number;
+  tempoSegundos: number | null; // null = sem cronômetro
+  explicacao: string;
+}
+
+// Médio é exatamente o jogo que sempre esteve no ar: mala 8x6, sem cronômetro.
+// A mala 8x5 do Hard é solucionável com os 8 itens atuais (provado por busca).
+export const CONFIG_DIFICULDADE: Record<Dificuldade, ConfigDificuldade> = {
+  facil: {
+    nome: 'Fácil', larguraGrade: 9, alturaGrade: 6, tempoSegundos: null,
+    explicacao: 'Mala maior (9x6) e sem cronômetro.',
+  },
+  medio: {
+    nome: 'Médio', larguraGrade: 8, alturaGrade: 6, tempoSegundos: null,
+    explicacao: 'Mala clássica (8x6), sem cronômetro: o jogo de sempre.',
+  },
+  dificil: {
+    nome: 'Difícil', larguraGrade: 8, alturaGrade: 6, tempoSegundos: 180,
+    explicacao: 'Mala clássica (8x6) com cronômetro de 3 minutos.',
+  },
+  hard: {
+    nome: 'Hard', larguraGrade: 8, alturaGrade: 5, tempoSegundos: 120,
+    explicacao: 'Mala menor (8x5) com cronômetro de 2 minutos.',
+  },
+};
+
 export const DEFINICOES_ITENS: readonly DefinicaoItem[] = [
   { id: 'camiseta', nome: 'Camiseta', emoji: '👕', formaBase: [{ linha: 0, coluna: 0 }, { linha: 0, coluna: 1 }, { linha: 1, coluna: 0 }, { linha: 1, coluna: 1 }] },
   { id: 'tenis', nome: 'Tênis', emoji: '👟', formaBase: [{ linha: 0, coluna: 0 }, { linha: 1, coluna: 0 }, { linha: 2, coluna: 0 }, { linha: 2, coluna: 1 }] },
@@ -164,7 +195,8 @@ export function girarItem(estado: EstadoJogo, itemId: string): EstadoJogo {
   return { ...estado, itens };
 }
 
-export function criarJogo(): EstadoJogo {
+export function criarJogo(dificuldade: Dificuldade = 'medio'): EstadoJogo {
+  const cfg = CONFIG_DIFICULDADE[dificuldade];
   const itens: ItemInstancia[] = DEFINICOES_ITENS.map((def) => ({
     itemId: def.id,
     defId: def.id,
@@ -173,8 +205,8 @@ export function criarJogo(): EstadoJogo {
   }));
 
   return {
-    larguraGrade: LARGURA_GRADE,
-    alturaGrade: ALTURA_GRADE,
+    larguraGrade: cfg.larguraGrade,
+    alturaGrade: cfg.alturaGrade,
     itens,
     fase: 'jogando',
   };

@@ -14,6 +14,17 @@
       <h1>Mala Arrumada</h1>
       <p class="instrucoes">Arraste cada item pra dentro da mala. Toque rápido gira a peça.</p>
       <p id="progresso" class="progresso">0 / 8 itens na mala</p>
+      <p id="cronometro" class="cronometro" hidden></p>
+      <div class="dificuldade">
+        <p class="dif-titulo">Dificuldade</p>
+        <div class="dif-botoes">
+          <button type="button" class="dif-btn" data-dif="facil">Fácil</button>
+          <button type="button" class="dif-btn" data-dif="medio">Médio</button>
+          <button type="button" class="dif-btn" data-dif="dificil">Difícil</button>
+          <button type="button" class="dif-btn" data-dif="hard">Hard</button>
+        </div>
+        <p id="dif-explicacao" class="dif-explicacao"></p>
+      </div>
     </header>
 
     <main class="area-jogo">
@@ -23,8 +34,9 @@
 
     <div id="tela-fim" class="tela-fim" hidden>
       <div class="tela-fim-cartao">
-        <h2>Mala arrumada com sucesso! 🧳</h2>
-        <p>Tudo coube perfeitamente.</p>
+        <h2 id="fim-titulo">Mala arrumada com sucesso! 🧳</h2>
+        <p id="fim-texto">Tudo coube perfeitamente.</p>
+        <p id="fim-resumo" class="fim-resumo"></p>
         <button id="btn-reiniciar" class="botao-reiniciar">Jogar de novo</button>
       </div>
     </div>
